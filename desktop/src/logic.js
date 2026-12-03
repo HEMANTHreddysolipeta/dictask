@@ -229,7 +229,7 @@ export function buildParseRequest(text, open, now = new Date(), allLists = []) {
   const nowStr = `${WD_FULL[now.getDay()]} ${iso(td)} ${hhmm(now.getHours() * 60 + now.getMinutes())}`;
   const system = `Turn the user's words (often speech-to-text, so words may be misheard: "mail" may be "meal") into to-do actions.
 Now: ${nowStr}.
-Calendar - copy dates from here, never compute weekdays ("Friday" = first Fri below; "next Monday" = line marked next Mon):
+Calendar - copy dates from here, never compute weekdays ("Friday" = first Fri below; "next Monday" = ONLY the line marked "next Mon", never the nearer Mon without the mark):
 ${calendar}
 Lists: ${lists.length ? lists.join(', ') : 'none'}
 Open tasks (id | title | due | list):

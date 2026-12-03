@@ -220,7 +220,7 @@ object Groq {
         val system = """
 Turn the user's words (often speech-to-text, so words may be misheard: "mail" may be "meal") into to-do actions.
 Now: $day ${now.toLocalDate()} ${now.toLocalTime().withSecond(0).withNano(0)}.
-Calendar - copy dates from here, never compute weekdays ("Friday" = first Fri below; "next Monday" = line marked next Mon):
+Calendar - copy dates from here, never compute weekdays ("Friday" = first Fri below; "next Monday" = ONLY the line marked "next Mon", never the nearer Mon without the mark):
 $calendar
 Lists: ${if (knownLists.isEmpty()) "none" else knownLists.joinToString()}
 Open tasks (id | title | due | list):

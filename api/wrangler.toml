@@ -10,3 +10,6 @@ FIREBASE_PROJECT = "dictask-hr"
 #   GOOGLE_SERVICE_ACCOUNT   the service-account JSON for project dictask-hr (Firestore access)
 # Local: put them in api/.dev.vars (gitignored). Deployed: `wrangler secret put NAME` (not done yet).
 # Local tests can use the Firestore emulator by setting FIRESTORE_EMULATOR_HOST=127.0.0.1:8190 in .dev.vars.
+
+workers_dev = true
+preview_urls = false
