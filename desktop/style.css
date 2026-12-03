@@ -192,3 +192,7 @@ body.glass .w-add .wmic { background: rgba(0, 0, 0, .45); border-color: rgba(255
 .keycard .row input { flex: 1; }
 .w-setup { margin: 6px 10px; padding: 8px 10px; border-radius: 10px; background: var(--accent-soft); font-size: 13px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 body.glass .w-setup { color: #fff; background: rgba(79, 91, 213, 0.55); }
+
+.settings .keybox { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.settings .keybox input { width: 100%; font-family: Consolas, monospace; font-size: 12px; }
+.settings .keybox .actions { display: flex; gap: 8px; flex-wrap: wrap; }

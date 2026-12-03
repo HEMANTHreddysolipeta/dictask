@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('dictask', {
   setSettings: (patch) => call('settings:set', patch),
   checkKey: (key) => call('check-key', key),
   openKeys: () => call('open-keys'),
+  openDocs: () => call('open-docs'),
   notify: (n) => call('notify', n),
   openMain: (extra) => call('open-main', extra),
   hideWidget: () => call('hide-widget'),

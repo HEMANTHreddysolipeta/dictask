@@ -40,8 +40,9 @@ export async function handleMcp(msg, { make, key, defaultTz }) {
         switch (params.name) {
           case 'add_tasks_from_text': {
             if (typeof a.text !== 'string' || !a.text.trim() || a.text.length > 2000) throw new ApiError(400, 'invalid_request', '`text` must be 1–2000 characters.');
-            if (!key.groqKey) throw new ApiError(403, 'forbidden', 'This API key has no parse access.');
-            const { actions, needs_review, applied } = await parseAndApply(r, { text: a.text.trim(), timezone: tz, contacts: [], lists: [] }, key.groqKey);
+            const groq = await key.groq();
+            if (!groq || !key.scopes.includes('parse')) throw new ApiError(403, 'forbidden', 'This API key has no parse access.');
+            const { actions, needs_review, applied } = await parseAndApply(r, { text: a.text.trim(), timezone: tz, contacts: [], lists: [] }, groq);
             return reply(id, text({ needs_review, applied, actions: actions.length }));
           }
           case 'list_tasks': { const { timezone, ...q } = a; return reply(id, text(await r.list(q))); }

@@ -5,5 +5,17 @@ service cloud.firestore {
     match /users/{uid}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
+
+    // API keys made in the app: the document id is the SHA-256 of the key (the key itself is never stored).
+    // Anyone signed in may create a key for their own account, list and revoke their own; nobody can edit one.
+    match /api_keys/{hash} {
+      allow create: if request.auth != null
+        && hash.matches('^[0-9a-f]{64}$')
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'prefix', 'scopes', 'tz', 'createdAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60
+        && request.resource.data.scopes is list && request.resource.data.scopes.size() <= 2;
+      allow get, list, delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
   }
 }

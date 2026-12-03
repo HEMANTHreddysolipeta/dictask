@@ -1,0 +1,34 @@
+// Firestore rules for app-made API keys, run against the emulator with the real firebase/firestore.rules.
+import { createHash } from 'node:crypto';
+const R = `http://${process.env.EMU || '127.0.0.1:8190'}/v1/projects/dictask-hr/databases/(default)/documents`;
+const jwt = (uid) => ['{"alg":"none"}', JSON.stringify({ user_id: uid, sub: uid })].map((x) => Buffer.from(x).toString('base64url')).join('.') + '.';
+const S = (v) => ({ stringValue: v }), N = (v) => ({ integerValue: String(v) });
+const keyDoc = (uid, extra = {}) => ({ fields: { uid: S(uid), name: S('CRM'), prefix: S('dk_live_abcd…'), scopes: { arrayValue: { values: [S('parse'), S('tasks')] } }, tz: S('Asia/Kolkata'), createdAt: N(1), ...extra } });
+const hash = (s) => createHash('sha256').update(s).digest('hex');
+let pass = 0, fail = 0; const ok = (c, n, x) => (c ? pass++ : (fail++, console.log('FAIL', n, x ?? '')));
+const call = (uid, method, path, body) => fetch(`${R}/${path}`, { method, headers: { Authorization: 'Bearer ' + (uid ? jwt(uid) : 'none'), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+const create = (uid, id, body) => call(uid, 'POST', `api_keys?documentId=${id}`, body);
+const list = async (uid, forUid) => (await fetch(`${R}:runQuery`, { method: 'POST', headers: { Authorization: 'Bearer ' + jwt(uid) }, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'api_keys' }], where: { fieldFilter: { field: { fieldPath: 'uid' }, op: 'EQUAL', value: S(forUid) } } } }) })).status;
+await fetch(`http://${process.env.EMU || '127.0.0.1:8190'}/emulator/v1/projects/dictask-hr/databases/(default)/documents`, { method: 'DELETE' });
+
+const h1 = hash('k1'), h2 = hash('k2');
+ok((await create('A', h1, keyDoc('A'))).status === 200, 'owner can create');
+ok((await create('A', h1, keyDoc('A'))).status !== 200, 'cannot create over an existing key');
+ok((await call('A', 'PATCH', `api_keys/${h1}`, keyDoc('A', { name: S('renamed') }))).status !== 200, 'cannot edit a key');
+ok((await create('A', hash('k3'), keyDoc('B'))).status !== 200, 'cannot create for someone else');
+ok((await create('A', hash('k4'), keyDoc('A', { groqKey: S('gsk_x') }))).status !== 200, 'extra field refused');
+ok((await create('A', 'not-a-hash', keyDoc('A'))).status !== 200, 'bad id refused');
+ok((await create(null, hash('k5'), keyDoc('A'))).status !== 200, 'signed-out refused');
+ok((await create('A', hash('k6'), keyDoc('A', { name: S('x'.repeat(61)) }))).status !== 200, 'long name refused');
+ok((await create('B', h2, keyDoc('B'))).status === 200, 'B creates own');
+ok((await list('A', 'A')) === 200, 'A lists own');
+ok((await list('B', 'A')) !== 200, "B cannot list A's keys");
+ok((await call('A', 'GET', `api_keys/${h2}`)).status !== 200, "A cannot read B's key");
+ok((await call('B', 'DELETE', `api_keys/${h1}`)).status !== 200, "B cannot revoke A's key");
+ok((await call('A', 'GET', `api_keys/${h1}`)).status === 200, 'A reads own');
+ok((await call('A', 'DELETE', `api_keys/${h1}`)).status === 200, 'A revokes own');
+ok((await call('A', 'GET', `api_keys/${h1}`)).status !== 200, 'revoked key is gone');
+ok((await call('A', 'PATCH', 'users/A/api_config/groq', { fields: { groqKey: S('gsk_a') } })).status === 200, 'A saves own groq key');
+ok((await call('B', 'GET', 'users/A/api_config/groq')).status !== 200, "B cannot read A's groq key");
+ok((await call('A', 'PATCH', 'users/A/tasks/t1', { fields: { title: S('still works') } })).status === 200, 'tasks rule unchanged');
+console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

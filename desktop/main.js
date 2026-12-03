@@ -240,6 +240,7 @@ handle('check-key', async (key) => {
   return true;
 });
 handle('open-keys', () => shell.openExternal('https://console.groq.com/keys'));
+handle('open-docs', () => shell.openExternal('https://dictask-api.itshemanth01.workers.dev/'));
 
 handle('settings:get', () => settings);
 function setSetting(patch) {

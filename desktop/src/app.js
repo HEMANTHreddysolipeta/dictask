@@ -21,7 +21,7 @@ const icon = (n) => `<svg class="icon" viewBox="0 0 24 24" fill="currentColor">$
 let settings = {};
 let hotkey = 'Ctrl+Shift+Space';
 let peekKey = 'Ctrl+Alt+Space';
-const ui = { tab: 'today', list: null, search: '', selected: null, view: 'tasks', voice: null, toast: null, authMsg: '', authInfo: '', busy: false };
+const ui = { tab: 'today', list: null, search: '', selected: null, view: 'tasks', voice: null, toast: null, authMsg: '', authInfo: '', busy: false, keys: null, newKey: null, keyTest: false };
 
 // ---------------------------------------------------------------- rendering helpers
 
@@ -232,6 +232,20 @@ function settingsHtml() {
     <div>When a dictated task has a time but you didn't ask for a reminder</div>
     <div class="chips">${chip('defaultRemind', -1, 'No reminder')}${chip('defaultRemind', 0, 'Remind on time')}${chip('defaultRemind', 10, '10 min before')}${chip('defaultRemind', 30, '30 min before')}</div>
     ${tog('notify', 'Reminders on this laptop', 'Windows notifications at reminder time (your phone reminds you too)')}
+    <h3>Developer API</h3>
+    <div class="muted small">Let your CRM, scripts or AI agents (Claude, Cursor…) add and read your tasks. Keys are shown once. <b>Test</b> keys work on a separate sandbox, not your real tasks.</div>
+    ${ui.newKey ? `<div class="keybox"><b>Your new key — copy it now, it won't be shown again</b>
+      <input readonly value="${esc(ui.newKey)}" onclick="this.select()">
+      <div class="actions"><button class="btn" data-act="keycopy" data-text="${esc(ui.newKey)}">Copy key</button>
+      <button class="btn ghost" data-act="keycopy" data-text="${esc('claude mcp add --transport http dictask ' + S.API_URL + '/mcp --header "Authorization: Bearer ' + ui.newKey + '"')}">Copy Claude Code command</button>
+      <button class="btn ghost" data-act="keydone">Done</button></div></div>` : ''}
+    ${(ui.keys || []).map((k) => `<div class="opt"><span>${esc(k.name)} ${k.prefix.startsWith('dk_test') ? '<span class="tag">test</span>' : ''}<br><span class="muted small">${esc(k.prefix)} · made ${new Date(k.createdAt).toLocaleDateString()}</span></span><button class="btn ghost danger" data-act="keyrevoke" data-hash="${esc(k.hash)}">Revoke</button></div>`).join('')}
+    ${ui.keys && !ui.keys.length && !ui.newKey ? '<div class="muted small">No keys yet.</div>' : ''}
+    ${(ui.keys || []).length >= 10 ? '<div class="muted small">You have 10 keys, the limit. Revoke one to make another.</div>' : `<div class="opt"><input id="keyname" style="flex:1" placeholder="Name, e.g. My CRM" maxlength="60">
+      <span class="chips">${`<button class="chip ${ui.keyTest ? '' : 'on'}" data-act="keykind" data-test="0">Live</button><button class="chip ${ui.keyTest ? 'on' : ''}" data-act="keykind" data-test="1">Test</button>`}</span>
+      <button class="btn" data-act="keycreate">Create key</button></div>`}
+    <div class="opt"><span class="muted small">Parsing uses your own Groq key. Copy it to your account so the API can use it.</span><button class="btn ghost" data-act="keygroq">Save my Groq key for the API</button></div>
+    <div class="muted small">API address: ${esc(S.API_URL)} · <a href="#" data-act="keydocs">Documentation</a></div>
     <h3>Desktop</h3>
     ${tog('widget', 'Show desktop widget', 'Sits on your desktop under your apps and stays through Win+D')}
     ${tog('locked', 'Lock widget in place', 'Turn off to drag it by its header and resize it from any edge')}
@@ -414,7 +428,7 @@ root.addEventListener('click', async (e) => {
     case 'cleardone': S.clearDone(); toast('Cleared completed tasks'); break;
     case 'tab': ui.tab = el.dataset.tab; ui.view = 'tasks'; if (micTest) { micTest(); micTest = null; } render(); break;
     case 'list': ui.list = el.dataset.list || null; render(); break;
-    case 'settings': ui.view = 'settings'; ui.selected = null; render(); refreshMics(); break;
+    case 'settings': ui.view = 'settings'; ui.selected = null; ui.newKey = null; render(); refreshMics(); S.listApiKeys().then((k) => { ui.keys = k; render(); }).catch(() => {}); break;
     case 'open': api.openMain(); break;
     case 'hidewidget': api.hideWidget(); break;
     case 'togglewidget': settings = await api.setSettings({ widget: !settings.widget }); render(); break;
@@ -430,6 +444,22 @@ root.addEventListener('click', async (e) => {
     case 'vraw': { const h = ui.voice?.heard; if (h) { S.add({ title: h.replace(/^./, (c) => c.toUpperCase()), spokenText: h }); ui.voice = null; toast('Saved as a task'); } break; }
     case 'set': settings = await api.setSettings({ [el.dataset.field]: JSON.parse(el.dataset.value) }); render(); break;
     case 'signout': await S.signOut(); break;
+    case 'keykind': ui.keyTest = el.dataset.test === '1'; render(); break;
+    case 'keycopy': try { await navigator.clipboard.writeText(el.dataset.text); toast('Copied'); } catch { toast('Select the key and press Ctrl+C'); } break;
+    case 'keydone': ui.newKey = null; render(); break;
+    case 'keydocs': e.preventDefault(); api.openDocs(); break;
+    case 'keygroq': { if (!settings.groqKey) { toast('Add your Groq key above first'); break; } try { await S.saveGroqForApi(settings.groqKey); toast('Saved. The API can now parse with your Groq key.'); } catch { toast("Couldn't save. Check your internet."); } break; }
+    case 'keycreate': {
+      const name = document.getElementById('keyname')?.value || '';
+      try { ui.newKey = await S.createApiKey(name, ui.keyTest); ui.keys = await S.listApiKeys(); if (settings.groqKey) S.saveGroqForApi(settings.groqKey).catch(() => {}); }
+      catch { toast("Couldn't make the key. Check your internet."); }
+      render(); break;
+    }
+    case 'keyrevoke': {
+      if (!confirm('Revoke this key? Anything using it stops working within a minute.')) break;
+      try { await S.revokeApiKey(el.dataset.hash); ui.keys = await S.listApiKeys(); toast('Key revoked'); } catch { toast("Couldn't revoke. Check your internet."); }
+      render(); break;
+    }
     case 'mictest': toggleMicTest(); break;
     case 'create': submitSignIn(el.closest('form'), true); break;
     case 'forgot': e.preventDefault(); resetPassword(el.closest('form')); break;
