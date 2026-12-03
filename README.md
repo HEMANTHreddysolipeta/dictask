@@ -261,6 +261,16 @@ npm start
 
 ---
 
+## Company phone? Work phone mode (Android)
+
+If you use Dictask on a phone you share with an employer, **Settings → Work phone** limits that phone to the lists you
+choose (for example `PGP`). Your other tasks are **never downloaded** to the phone, and anything already there is wiped
+from its storage. Tasks you add on that phone go into your work list automatically, and everything stays intact in your account
+and on your laptop. Turning it on, changing the lists and turning it off all ask for your Dictask password. While it is on,
+the Developer API section is hidden on that phone.
+
+---
+
 ## For developers: the Dictask API
 
 Dictask also has an API, so a CRM, a script or an AI agent can use the same voice/text-to-tasks engine.

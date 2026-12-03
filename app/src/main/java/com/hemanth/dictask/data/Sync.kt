@@ -9,11 +9,13 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentChange
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.Source
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.TimeUnit
 
@@ -42,6 +45,12 @@ object Sync {
 
     private fun col() = auth.currentUser?.let {
         FirebaseFirestore.getInstance().collection("users").document(it.uid).collection("tasks")
+    }
+
+    /** What this phone downloads: everything, or only the work lists when "work phone" mode is on. */
+    private fun scoped(ctx: Context, c: com.google.firebase.firestore.CollectionReference): Query {
+        val lists = Prefs(ctx).workLists
+        return if (lists.isEmpty()) c else c.whereIn("listName", lists)
     }
 
     // ---- outgoing ----
@@ -89,7 +98,7 @@ object Sync {
         schedulePeriodic(app)
         if (listener != null) return
         val c = col() ?: return
-        listener = c.addSnapshotListener { snap, err ->
+        listener = scoped(app, c).addSnapshotListener { snap, err ->
             if (err != null || snap == null) { Log.w(TAG, "listen", err); return@addSnapshotListener }
             val removed = snap.documentChanges.filter { it.type == DocumentChange.Type.REMOVED }.map { it.document.id }
             val docs = snap.documents.map(::fromDoc)
@@ -108,7 +117,7 @@ object Sync {
         return runCatching {
             // Unsent local edits must reach the server first, or a fresh task would look "deleted elsewhere".
             val flushed = withTimeoutOrNull(10_000) { FirebaseFirestore.getInstance().waitForPendingWrites().await() } != null
-            val snap = c.get(Source.SERVER).await()
+            val snap = scoped(ctx, c).get(Source.SERVER).await()
             merge(ctx.applicationContext, snap.documents.map(::fromDoc), emptyList(), complete = flushed)
             true
         }.getOrElse { Log.w(TAG, "pull", it); false }
@@ -129,6 +138,33 @@ object Sync {
         else auth.signInWithEmailAndPassword(email.trim(), password).await()
         start(ctx)
         pullOnce(ctx)
+    }
+
+    /** Checks the account password again (used before changing which lists this phone may see). */
+    suspend fun verifyPassword(password: String) {
+        val u = auth.currentUser ?: error("Sign in first")
+        val email = u.email ?: error("This account has no email")
+        u.reauthenticate(EmailAuthProvider.getCredential(email, password)).await()
+    }
+
+    /**
+     * Limits this phone to [lists] ("work phone" mode), or back to everything when empty.
+     * Tasks outside the lists are removed from this phone only; they stay safe in the cloud. Firestore's own
+     * offline copy is wiped too, so personal tasks don't linger on disk.
+     */
+    suspend fun applyScope(ctx: Context, lists: List<String>) {
+        val app = ctx.applicationContext
+        withTimeoutOrNull(10_000) { FirebaseFirestore.getInstance().waitForPendingWrites().await() }
+        stop()
+        Prefs(app).workLists = lists
+        if (lists.isNotEmpty()) runCatching {
+            val db = FirebaseFirestore.getInstance()
+            db.terminate().await()
+            db.clearPersistence().await()
+        }.onFailure { Log.w(TAG, "clear cache", it) }
+        start(app)
+        pullOnce(app)
+        if (lists.isNotEmpty()) withContext(Dispatchers.IO) { runCatching { AppDb.get(app).scrub(vacuum = true) } }
     }
 
     /** Emails a link to set a new password (Firebase sends it; the link opens Firebase's own reset page). */

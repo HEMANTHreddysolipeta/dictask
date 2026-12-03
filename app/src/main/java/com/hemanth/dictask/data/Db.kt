@@ -72,6 +72,16 @@ interface TaskDao {
 abstract class AppDb : RoomDatabase() {
     abstract fun tasks(): TaskDao
 
+    /**
+     * Wipes deleted task text from the phone's disk (used by work phone mode): rebuilds the file so freed pages are gone
+     * and empties the write-ahead log, which otherwise keeps the old rows readable until it is merged.
+     */
+    fun scrub(vacuum: Boolean) {
+        val db = openHelper.writableDatabase
+        if (vacuum) db.execSQL("VACUUM")
+        db.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
+    }
+
     companion object {
         @Volatile private var inst: AppDb? = null
 
@@ -88,6 +98,10 @@ abstract class AppDb : RoomDatabase() {
         fun get(ctx: Context): AppDb = inst ?: synchronized(this) {
             inst ?: Room.databaseBuilder(ctx.applicationContext, AppDb::class.java, "dictask.db")
                 .addMigrations(MIGRATE_1_2)
+                // Deleted rows are overwritten, not just unlinked, so a task removed from a work phone leaves no text behind.
+                .addCallback(object : Callback() {
+                    override fun onOpen(db: SupportSQLiteDatabase) { db.query("PRAGMA secure_delete=ON").close() }
+                })
                 .build().also { inst = it }
         }
     }

@@ -48,4 +48,12 @@ class Prefs(ctx: Context) {
     var defaultRemind: Int
         get() = p.getInt("default_remind", 0)
         set(v) = p.edit().putInt("default_remind", v).apply()
+
+    /**
+     * "Work phone" mode: when not empty this phone only syncs tasks in these lists, so personal tasks never reach it.
+     * Changing it needs the account password (see Sync.verifyPassword).
+     */
+    var workLists: List<String>
+        get() = (p.getString("work_lists", "") ?: "").split("\n").filter { it.isNotBlank() }
+        set(v) = p.edit().putString("work_lists", v.joinToString("\n")).apply()
 }

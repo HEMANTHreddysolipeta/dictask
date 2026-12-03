@@ -50,7 +50,7 @@ fun ApiKeysSection(prefs: Prefs) {
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf<String?>(null) }
     var revoking by remember { mutableStateOf<ApiKeys.Key?>(null) }
-    val signedIn = Sync.signedIn
+    val signedIn = rememberSignedIn()
 
     fun reload() = scope.launch { runCatching { ApiKeys.list() }.onSuccess { keys = it }.onFailure { msg = "Couldn't load your keys. Check your internet." } }
     LaunchedEffect(signedIn) { if (signedIn) reload() }

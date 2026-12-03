@@ -23,7 +23,9 @@ class Repo(context: Context) {
     private fun stamp(t: Task) = t.copy(updatedAt = System.currentTimeMillis(), synced = t.synced || Sync.signedIn)
 
     private suspend fun insert(t: Task): Task {
-        val s = stamp(t)
+        // On a work phone a task with no list would vanish from view, so it goes into the work list.
+        val work = Prefs(ctx).workLists.firstOrNull()
+        val s = stamp(if (work != null && t.listName.isNullOrBlank()) t.copy(listName = work) else t)
         val id = dao.insert(s)
         val saved = s.copy(id = id)
         Reminders.schedule(ctx, saved)
@@ -153,7 +155,11 @@ class Repo(context: Context) {
                 else { dao.update(t.copy(synced = true)); Sync.push(t) } // never uploaded yet
             }
         }
-        if (n > 0) refresh()
+        if (n > 0) {
+            // On a work phone, tasks that left the synced lists must not linger in the database's log file.
+            if (Prefs(ctx).workLists.isNotEmpty()) runCatching { AppDb.get(ctx).scrub(vacuum = false) }
+            refresh()
+        }
         return n
     }
 

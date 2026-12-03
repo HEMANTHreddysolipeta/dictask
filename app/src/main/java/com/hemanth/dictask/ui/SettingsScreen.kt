@@ -64,6 +64,7 @@ fun SettingsScreen(prefs: Prefs, onBack: () -> Unit) {
     var digestOn by remember { mutableStateOf(prefs.digestOn) }
     var digestMin by remember { mutableIntStateOf(prefs.digestMinute) }
     var defRemind by remember { mutableIntStateOf(prefs.defaultRemind) }
+    var workOn by remember { mutableStateOf(prefs.workLists.isNotEmpty()) }
 
     Scaffold(topBar = {
         TopAppBar(
@@ -76,6 +77,9 @@ fun SettingsScreen(prefs: Prefs, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             SyncSection()
+
+            HorizontalDivider()
+            WorkPhoneSection(prefs) { workOn = it }
 
             HorizontalDivider()
             Section("Voice (Whisper via Groq)")
@@ -136,8 +140,11 @@ fun SettingsScreen(prefs: Prefs, onBack: () -> Unit) {
                 }) { Text("Allow on-time reminders") }
             }
 
-            HorizontalDivider()
-            ApiKeysSection(prefs)
+            // A work phone must not be able to reach the whole account, so API keys are made elsewhere.
+            if (!workOn) {
+                HorizontalDivider()
+                ApiKeysSection(prefs)
+            }
 
             HorizontalDivider()
             Section("Home screen")
