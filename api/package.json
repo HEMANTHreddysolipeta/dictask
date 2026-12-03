@@ -1,0 +1,12 @@
+{
+  "name": "dictask-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "new-key": "node scripts/new-key.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

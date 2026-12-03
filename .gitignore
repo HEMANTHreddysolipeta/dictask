@@ -17,3 +17,9 @@ local.properties
 
 # Release downloads are attached to GitHub Releases, not committed
 /release-files/
+
+# API (Cloudflare Worker)
+/api/node_modules/
+/api/.wrangler/
+/api/.dev.vars
+/api/.testkey

@@ -1,0 +1,6 @@
+name = "dictask-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Secret API_KEYS = JSON map { "<sha256 hex of key>": { "owner": "...", "groqKey": "gsk_...", "scopes": ["parse"] } }
+# Local: put it in api/.dev.vars (gitignored). Deployed: `wrangler secret put API_KEYS` (not done yet).

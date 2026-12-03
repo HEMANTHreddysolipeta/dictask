@@ -1,0 +1,1 @@
+API_KEYS={"<sha256 hex from npm run new-key>":{"owner":"you","groqKey":"gsk_...","scopes":["parse"]}}
