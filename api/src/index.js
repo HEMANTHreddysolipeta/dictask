@@ -27,7 +27,12 @@ export default {
   },
 };
 
-const readJson = async (req) => { try { return await req.json(); } catch { return bad('Body must be JSON.'); } };
+const MAX_BODY = 256 * 1024;
+const readJson = async (req) => {
+  const text = await req.text();
+  if (text.length > MAX_BODY) throw new ApiError(413, 'body_too_large', 'Request body is over 256 KB.');
+  try { return JSON.parse(text); } catch { return bad('Body must be valid JSON.'); }
+};
 
 async function route(req, env, ctx) {
   const url = new URL(req.url), path = url.pathname.replace(/\/+$/, '') || '/';
@@ -71,7 +76,7 @@ async function route(req, env, ctx) {
   if (path === '/mcp') {
     if (req.method !== 'POST') return json(405, { error: { code: 'method_not_allowed', message: 'Use POST with a JSON-RPC message.' } }, { Allow: 'POST' });
     const key = await authenticate(req, env, 'tasks');
-    let msg; try { msg = await req.json(); } catch { return json(400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }); }
+    let msg; try { msg = await readJson(req); } catch (e) { if (e.status === 413) throw e; return json(400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }); }
     const defaultTz = req.headers.get('X-Timezone') ? checkTimezone(req.headers.get('X-Timezone')) : key.tz || 'UTC';
     const run = (m) => handleMcp(m, { make: (tz) => withHooks(env, ctx, key, tz), key, defaultTz });
     if (Array.isArray(msg)) {

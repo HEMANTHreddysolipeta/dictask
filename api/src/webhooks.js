@@ -51,7 +51,7 @@ export function webhooks(fsc, uid) {
             if (r.ok) return;
           } catch { /* try again */ }
         }
-        console.error('webhook gave up', h.id, type);
+        console.error('webhook gave up', h.id, type, h.data.url);
       }));
     },
   };

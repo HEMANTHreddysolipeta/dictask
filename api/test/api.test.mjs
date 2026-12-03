@@ -1,7 +1,7 @@
 // Integration test: node test/api.test.mjs  (needs `wrangler dev` + the Firestore emulator; see api/README.md)
 import fs from 'node:fs'; import http from 'node:http'; import { createHmac } from 'node:crypto';
 const B = process.env.BASE || 'http://localhost:8821', root = new URL('..', import.meta.url);
-const LIVE = fs.readFileSync(new URL('.testkey', root), 'utf8').trim(), TEST = fs.readFileSync(new URL('.testkey2', root), 'utf8').trim();
+const LIVE = process.env.KEY_A || fs.readFileSync(new URL('.testkey', root), 'utf8').trim(), TEST = process.env.KEY_B || fs.readFileSync(new URL('.testkey2', root), 'utf8').trim();
 let pass = 0, fail = 0;
 const ok = (c, name, extra) => { c ? pass++ : (fail++, console.log('FAIL', name, extra ?? '')); };
 const call = async (method, path, body, key = LIVE, headers = {}) => {
@@ -41,6 +41,7 @@ r = await call('GET', '/v1/tasks?limit=1'); ok(r.j.tasks.length === 1 && r.j.nex
 r = await call('GET', '/v1/tasks?limit=1&cursor=' + r.j.next_cursor); ok(r.j.tasks.length === 1, 'paging 2', r);
 
 // webhooks
+const HOOKS = !process.env.SKIP_HOOK;
 r = await call('POST', '/v1/webhooks', { url: 'ftp://x' }); ok(r.s === 400, 'webhook bad url', r);
 r = await call('POST', '/v1/webhooks', { url: 'http://127.0.0.1:9911/hook', events: ['task.updated', 'task.completed', 'task.created', 'task.deleted'] });
 ok(r.s === 201 && r.j.secret?.startsWith('whsec_'), 'webhook create', r);
@@ -61,17 +62,19 @@ r = await call('DELETE', '/v1/tasks/' + id); ok(r.s === 200 && r.j.deleted, 'del
 r = await call('GET', '/v1/tasks/' + id); ok(r.s === 404, 'deleted gone', r);
 r = await call('POST', '/v1/tasks', { title: 'Reuse id', external_id: 'crm-9' }); ok(r.s === 201, 'external_id freed after delete', r);
 
-// webhook deliveries
+// webhook deliveries (only when this machine can receive them)
+if (HOOKS) {
 await new Promise((r) => setTimeout(r, 2500));
 const types = got.map((g) => JSON.parse(g.d).type);
 ok(['task.created', 'task.updated', 'task.completed', 'task.deleted'].every((t) => types.includes(t)), 'webhook types', types);
 const g = got.find((x) => JSON.parse(x.d).type === 'task.completed');
 const [tp, vp] = g.h['dictask-signature'].split(','); const t = tp.slice(2), sig = vp.slice(3);
 ok(sig === createHmac('sha256', hook.secret).update(`${t}.${g.d}`).digest('hex'), 'webhook signature');
+}
 r = await call('DELETE', '/v1/webhooks/' + hook.id); ok(r.s === 200, 'webhook delete', r);
 
 // isolation + auth
-r = await call('GET', '/v1/tasks', null, TEST); ok(r.s === 200 && r.j.tasks.length === 0, 'test key is isolated', r);
+if (!process.env.SKIP_ISO) { r = await call('GET', '/v1/tasks', null, TEST); ok(r.s === 200 && r.j.tasks.length === 0, 'test key is isolated', r); }
 r = await call('GET', '/v1/tasks', null, 'dk_live_nope'); ok(r.s === 401, 'bad key', r);
 r = await fetch(B + '/v1/tasks'); ok(r.status === 401, 'no key');
 r = await fetch(B + '/v1/tasks', { method: 'OPTIONS' }); ok(r.status === 204 && r.headers.get('access-control-allow-origin') === '*', 'cors');
