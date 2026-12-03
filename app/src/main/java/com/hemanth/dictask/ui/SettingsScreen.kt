@@ -137,6 +137,9 @@ fun SettingsScreen(prefs: Prefs, onBack: () -> Unit) {
             }
 
             HorizontalDivider()
+            ApiKeysSection(prefs)
+
+            HorizontalDivider()
             Section("Home screen")
             Text(
                 "Long-press the home screen → Widgets → Dictask. You can also long-press the app icon for \"Dictate a task\", " +
