@@ -1,1 +1,3 @@
-API_KEYS={"<sha256 hex from npm run new-key>":{"owner":"you","groqKey":"gsk_...","scopes":["parse"]}}
+API_KEYS={"<sha256 hex from scripts/new-key.mjs>":{"owner":"you","groqKey":"gsk_...","uid":"<firebase uid>","tz":"Asia/Kolkata","scopes":["parse","tasks"]}}
+GOOGLE_SERVICE_ACCOUNT={"type":"service_account","client_email":"...","private_key":"-----BEGIN PRIVATE KEY-----\n...","token_uri":"https://oauth2.googleapis.com/token"}
+# FIRESTORE_EMULATOR_HOST=127.0.0.1:8190

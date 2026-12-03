@@ -9,7 +9,7 @@ Constraints: **free only** (Firebase stays on Spark; no Cloud Functions). Never 
 - Groq: `gpt-oss-120b` → fallback `gpt-oss-20b` (same as `desktop/main.js` `parse` handler); Whisper for audio.
 - Firestore project `dictask-hr` via REST with a service-account JWT stored as a Worker secret (only needed from step 2).
 
-## Step 1 (build now): `POST /v1/parse`
+## Step 1 (DONE): `POST /v1/parse`
 Stateless: text in → actions out. No Firestore writes.
 
 Request:
@@ -38,7 +38,7 @@ Response:
 - Limits: text ≤ 2,000 chars; context arrays ≤ 200 items.
 - Test: `wrangler dev` + curl with 5 phrases (add, multi-add, edit, complete, Telugu-English translated text). No deploy.
 
-## Later steps (don't build yet)
+## Steps 2–5 (DONE, tested on the Firestore emulator; live Firestore + deploy still pending, see api/README.md)
 2. `GET/POST/PATCH/DELETE /v1/tasks` on Firestore `users/{uid}/tasks`, `external_id` + `metadata` fields, `Idempotency-Key`.
 3. Webhooks: `task.created|updated|completed`, HMAC-SHA256 signature header, retries.
 4. MCP server (Streamable HTTP, same Worker): `add_tasks_from_text`, `list_tasks`, `update_task`, `complete_task`, `delete_task`.
